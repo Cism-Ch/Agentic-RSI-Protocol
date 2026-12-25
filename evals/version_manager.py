@@ -45,7 +45,7 @@ CORE_ENGINE_FILES = [
 ]
 
 ALLOWED_SYNC_EVAL_FILES = {
-    "memory_engine.py", "reset_rsi.py", "rsi_orchestrator.py",
+    "handoff_bus.py", "memory_engine.py", "reset_rsi.py", "rsi_orchestrator.py",
     "run_fullstack_eval.py", "security_audit.py", "stack_inspector.py",
     "telemetry_hook.py", "version_manager.py", "tests/test_evals.py"
 }

@@ -66,6 +66,8 @@ def is_governance_exempt(file_path: str) -> bool:
     """Returns True if file_path is exempt from Scope Drift checks (including synced protocol files in consumer repos)."""
     if file_path in ALWAYS_ALLOWED_GOVERNANCE_FILES:
         return True
+    if fnmatch.fnmatch(file_path, "docs/handoffs/*"):
+        return True
     if is_consumer_project():
         for pat in CONSUMER_SYNCED_PROTOCOL_PATTERNS:
             if file_path == pat or fnmatch.fnmatch(file_path, pat):
@@ -636,6 +638,18 @@ def run_session_pulse() -> None:
         if pulse_sess.get("learning_review_pending") and pulse_sess.get("last_resolved_failures"):
             l_cnt = len(pulse_sess.get("last_resolved_failures", []))
             print(f"   [!] Learning   : {l_cnt} resolved failure(s) pending review -> python evals/memory_engine.py --propose")
+    except Exception:
+        pass
+
+    try:
+        import handoff_bus
+        ho = handoff_bus.summarize_handoffs()
+        if ho.get("total_threads", 0) > 0:
+            to_bits = ", ".join(
+                f"{cnt} to {dest}"
+                for dest, cnt in sorted(ho.get("open_by_to", {}).items(), key=lambda kv: (-kv[1], kv[0]))
+            ) or "none"
+            print(f"   Handoffs       : {ho['open']} open ({to_bits}) | {ho['resolved']} resolved | {ho['escalated']} escalated")
     except Exception:
         pass
 

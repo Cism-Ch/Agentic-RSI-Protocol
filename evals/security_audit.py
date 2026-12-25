@@ -288,7 +288,7 @@ def audit_operational_patterns() -> list[dict]:
     return violations
 
 ALLOWED_EVAL_SCRIPTS = {
-    "memory_engine.py", "reset_rsi.py", "rsi_orchestrator.py",
+    "handoff_bus.py", "memory_engine.py", "reset_rsi.py", "rsi_orchestrator.py",
     "run_fullstack_eval.py", "security_audit.py", "stack_inspector.py",
     "telemetry_hook.py", "version_manager.py", "test_evals.py"
 }

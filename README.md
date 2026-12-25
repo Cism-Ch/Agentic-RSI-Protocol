@@ -56,6 +56,7 @@ It establishes an inviolable operational contract between human developers and a
   - [10. Scope Sizing, Drift Guard & Task Rollover](#10-scope-xsxl-sizing-scope-drift-guard--automated-task-rollover)
   - [11. Telemetry-Native Execution & Observability](#11-telemetry-native-execution--zero-estimation-observability)
   - [12. On-Demand Specialist Agent (`rsi-specialist`) & Pre-Commit Sprint Gate](#12-on-demand-specialist-agent-rsi-specialist--pre-commit-sprint-gate)
+  - [13. Agent Handoff Contract v1 (AHC-1) Cross-Skill Bus](#13-agent-handoff-contract-v1-ahc-1-cross-skill-bus)
 - [Protocol Versioning Specification](#protocol-versioning-specification)
 - [Quick Start Guide](#quick-start-guide)
   - [Using as a GitHub Template](#using-as-a-github-template)
@@ -308,6 +309,13 @@ To eliminate self-validation bias without introducing multi-agent bureaucracy, t
 - **Net-New Pre-Commit Sprint Gate (`--sprint-gate`):** `python evals/rsi_orchestrator.py --sprint-gate` executes only non-duplicated sprint-end checks (prod dependency CVE audit, oversized `public/` assets `> 500 KB`, static N+1 DB loop patterns in `src/`, and modified UI page LCP reminders).
 - **Non-Destructive `AGENTS.md` Sync:** `evals/version_manager.py` updates only the bounded `<!-- RSI-PROTOCOL:START / END -->` section while preserving `## Project-Specific Rules`, and automatically backs up any pre-existing unmarked `AGENTS.md` into `evals/backups/AGENTS.md.<timestamp>.bak` for human-guided rule evaluation.
 
+### 13. Agent Handoff Contract v1 (AHC-1) Cross-Skill Bus
+Skills and agents exchange structured handoffs through immutable JSON manifests stored in `docs/handoffs/HO-YYYYMMDD-NNNN.json` using `evals/handoff_bus.py` (stdlib only, pure ASCII):
+- **Immutable Event Log:** Each `emit` creates a new manifest (`schema_version`, `id`, `thread_id`, `reply_to`, `created_at`, `type`, `from`, `to`, `gate`, `domain`, `outcome`, `summary`, `artifacts`, `findings`, `actions`, `limitations`); replies are new manifests linked via `thread_id`/`reply_to`, never in-place edits.
+- **Strict Validation:** Rejects unknown `task_id` (must exist in `docs/TASKS.md`), unregistered skill actors, artifact paths escaping the workspace or traversing symlinks, `sha256` mismatches, and secret-like content (reusing `security_audit.py` patterns).
+- **Derived Thread Status:** `OPEN -> ACKNOWLEDGED -> RESOLVED | ESCALATED` is computed from the latest reply, never stored mutably. `docs/handoffs/*` is exempt from Scope Drift, and `--pulse` reports open handoffs (`Handoffs: N open (M to <skill>)`).
+- **CLI:** `emit --file <draft.json>`, `reply <HO-ID> --outcome <...> --summary <...> [--gate ALLOW|WARN|BLOCK|ESCALATE]`, `inbox --to <skill> [--all] [--json]`, `thread <HO-ID>`, `list [--open] [--json]`, `validate [paths...]`.
+
 ---
 
 ## Protocol Versioning Specification
@@ -463,6 +471,7 @@ Agentic-RSI-Protocol/
 |   |   \-- reset-rsi.md             # Clean-slate project reset workflow
 |   \-- telemetry/                   # Active session state & cognitive KPIs (runtime)
 |-- evals/
+|   |-- handoff_bus.py                # AHC-1 immutable JSON handoff bus (emit/reply/inbox/validate)
 |   |-- memory_engine.py             # Memory auditor, rule injector & --diagnose reflex
 |   |-- reset_rsi.py                 # Pure ASCII task & changelog reset engine
 |   |-- rsi_orchestrator.py          # Session pulse, scope guard, retries & auto-rollover
@@ -477,6 +486,7 @@ Agentic-RSI-Protocol/
 |   |-- AGENT_OPERATIONS.md          # How Lead & rsi-specialist agents behave and collaborate
 |   |-- ARCHITECTURE.md              # In-depth architectural guide & diagrams
 |   |-- TASKS.md                     # Single Source of Truth task registry (< 250L)
+|   |-- handoffs/                    # Immutable AHC-1 handoff manifests (HO-YYYYMMDD-NNNN.json)
 |   \-- archive/tasks/               # Rollover folder for completed sprint archives
 |-- .gitignore                       # Production-grade secret, log, and cache exclusion
 |-- AGENTS.md                        # Formal AI agent contract & behavioral charter
@@ -497,6 +507,7 @@ All tools are in `evals/` and require Python 3.10+:
 | :--- | :--- | :--- |
 | `python evals/run_fullstack_eval.py` | Runs all deterministic checks (`shell=False`) including `eval_unit_tests` with per-step `duration_ms` timing | `--quick` (skips prod build), `--no-telemetry` |
 | `python evals/security_audit.py` | Scans for leaked secrets, operational anti-patterns, pure ASCII (`evals/**/*.py`), and supply-chain/agent integrity | *(None)* |
+| `python evals/handoff_bus.py` | AHC-1 immutable JSON handoff bus across skills/agents (`docs/handoffs/`) with confined artifact hashes and secret/task validation | `emit --file`, `reply <HO-ID>`, `inbox --to <skill>`, `thread <HO-ID>`, `list`, `validate` |
 | `python evals/memory_engine.py` | Audits module (`<80L`), persona (`<40L`) & unique rule IDs, auto-discovers/injects modules, proposes Phase 3 rules, extracts personas, or diagnoses failures | `--audit`, `--inject [files...]`, `--diagnose`, `--propose`, `--persona NAME`, `--list-personas` |
 | `python evals/stack_inspector.py` | Autonomous stack profiler, O(1) topological map, Blast Radius, and lossless skill pruner | `--map`, `--impact <file>`, `--profile`, `--prune-skills`, `--dry-run` |
 | `python evals/reset_rsi.py` | Resets task registry and changelog to a clean template baseline | `--dry-run`, `--force`, `--no-backup` |

@@ -5,10 +5,13 @@ Uses only Python standard library (unittest + tempfile + unittest.mock)
 and executes cleanly in both source and synced target repositories.
 """
 
+import io
 import json
 import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -16,6 +19,7 @@ EVALS_DIR = Path(__file__).resolve().parent.parent
 if str(EVALS_DIR) not in sys.path:
     sys.path.insert(0, str(EVALS_DIR))
 
+import handoff_bus
 import memory_engine
 import rsi_orchestrator
 import run_fullstack_eval
@@ -614,6 +618,205 @@ class TestRSILoopUpgrades(unittest.TestCase):
             with patch.object(stack_inspector, "ROOT_DIR", tmp_path):
                 info = stack_inspector.compute_blast_radius("VERSION")
                 self.assertEqual(info["tier"], "LOW")
+
+
+class TestHandoffBus(unittest.TestCase):
+    def _make_workspace(self, root: Path) -> Path:
+        (root / "docs").mkdir(parents=True)
+        (root / "docs" / "TASKS.md").write_text(
+            "- [-] **`TASK-DEMO-01` - Demo task**\n",
+            encoding="utf-8",
+        )
+        (root / "skills" / "demo-skill").mkdir(parents=True)
+        (root / "skills" / "demo-skill" / "SKILL.md").write_text(
+            "---\nname: demo-skill\n---\n",
+            encoding="utf-8",
+        )
+        (root / "artifacts").mkdir()
+        (root / "artifacts" / "report.txt").write_text("audit evidence\n", encoding="utf-8")
+        return root
+
+    def _draft(self, **overrides) -> dict:
+        draft = {
+            "type": "handoff",
+            "from": {"kind": "skill", "id": "demo-skill"},
+            "to": {"kind": "agent", "id": "reviewer"},
+            "gate": "ALLOW",
+            "domain": "security",
+            "outcome": "FINDINGS",
+            "summary": "Audit completed with one finding.",
+            "task_id": "TASK-DEMO-01",
+            "artifacts": [{"path": "artifacts/report.txt", "kind": "file"}],
+            "findings": [{"ref": "demo-skill:check-1", "severity": "high", "evidence": "artifact"}],
+        }
+        draft.update(overrides)
+        return draft
+
+    def test_emit_validate_reply_thread_and_derived_status(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            handoffs_dir = root / "docs" / "handoffs"
+            with (
+                patch.object(handoff_bus, "ROOT_DIR", root),
+                patch.object(handoff_bus, "HANDOFFS_DIR", handoffs_dir),
+                patch.object(handoff_bus, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            ):
+                manifest, errors = handoff_bus.emit_handoff(
+                    self._draft(),
+                    now=datetime(2026, 12, 25, 9, 0, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                self.assertEqual(manifest["id"], "HO-20261225-0001")
+                self.assertEqual(manifest["thread_id"], manifest["id"])
+                self.assertRegex(manifest["artifacts"][0]["sha256"], r"^[a-f0-9]{64}$")
+                stored = json.loads((handoffs_dir / "HO-20261225-0001.json").read_text(encoding="utf-8"))
+                self.assertEqual(stored["task_id"], "TASK-DEMO-01")
+                self.assertEqual(handoff_bus.validate_handoffs_dir(), (1, []))
+
+                _, dup_errors = handoff_bus.emit_handoff(
+                    self._draft(id=manifest["id"]),
+                    now=datetime(2026, 12, 25, 9, 0, 1, tzinfo=timezone.utc),
+                )
+                self.assertTrue(any("already exists" in err for err in dup_errors))
+
+                summary = handoff_bus.summarize_handoffs()
+                self.assertEqual(summary["open"], 1)
+                self.assertEqual(summary["open_by_to"], {"reviewer": 1})
+                inbox = handoff_bus.inbox_handoffs("reviewer")
+                self.assertEqual(len(inbox), 1)
+                self.assertEqual(inbox[0]["thread_status"], "OPEN")
+
+                ack, errors = handoff_bus.emit_reply(
+                    manifest["id"],
+                    "ACKNOWLEDGED",
+                    "Reviewing findings.",
+                    now=datetime(2026, 12, 25, 9, 5, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                self.assertEqual(ack["thread_id"], manifest["id"])
+                self.assertEqual(ack["reply_to"], manifest["id"])
+                self.assertEqual(ack["from"], {"kind": "agent", "id": "reviewer"})
+                self.assertEqual(ack["to"], {"kind": "skill", "id": "demo-skill"})
+                thread = handoff_bus.get_thread(manifest["id"])
+                self.assertEqual(thread["status"], "ACKNOWLEDGED")
+                self.assertEqual(thread["message_count"], 2)
+                self.assertEqual(handoff_bus.inbox_handoffs("reviewer"), [])
+
+                resolved, errors = handoff_bus.emit_reply(
+                    ack["id"],
+                    "RESOLVED",
+                    "Finding remediated.",
+                    gate="ALLOW",
+                    now=datetime(2026, 12, 25, 9, 10, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                result = handoff_bus.get_thread(ack["id"])
+                self.assertEqual(result["status"], "RESOLVED")
+                self.assertEqual(result["thread_id"], manifest["id"])
+                self.assertEqual(handoff_bus.list_handoffs(open_only=True), [])
+                self.assertEqual(handoff_bus.validate_handoffs_dir(), (3, []))
+
+                escalated, errors = handoff_bus.emit_handoff(
+                    self._draft(domain="ops", summary="Needs human decision."),
+                    now=datetime(2026, 12, 25, 9, 15, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                _, errors = handoff_bus.emit_reply(
+                    escalated["id"],
+                    "ESCALATED",
+                    "Escalating to owner.",
+                    gate="ESCALATE",
+                    now=datetime(2026, 12, 25, 9, 20, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                self.assertEqual(handoff_bus.get_thread(escalated["id"])["status"], "ESCALATED")
+                self.assertEqual(handoff_bus.summarize_handoffs()["escalated"], 1)
+                self.assertEqual(handoff_bus.validate_handoffs_dir(), (5, []))
+
+    def test_rejects_unknown_task_skill_and_bad_actor(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            handoffs_dir = root / "docs" / "handoffs"
+            with (
+                patch.object(handoff_bus, "ROOT_DIR", root),
+                patch.object(handoff_bus, "HANDOFFS_DIR", handoffs_dir),
+                patch.object(handoff_bus, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            ):
+                _, errors = handoff_bus.emit_handoff(self._draft(task_id="TASK-MISSING-99"))
+                self.assertTrue(any("task_id" in err for err in errors))
+                _, errors = handoff_bus.emit_handoff(self._draft(**{"from": {"kind": "skill", "id": "ghost-skill"}}))
+                self.assertTrue(any("ghost-skill" in err for err in errors))
+                _, errors = handoff_bus.emit_handoff(self._draft(to={"kind": "robot", "id": "x"}))
+                self.assertTrue(any("to.kind" in err for err in errors))
+                self.assertFalse(handoffs_dir.exists())
+
+    def test_rejects_escaping_artifacts_and_sha256_mismatch(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            handoffs_dir = root / "docs" / "handoffs"
+            with (
+                patch.object(handoff_bus, "ROOT_DIR", root),
+                patch.object(handoff_bus, "HANDOFFS_DIR", handoffs_dir),
+                patch.object(handoff_bus, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            ):
+                _, errors = handoff_bus.emit_handoff(
+                    self._draft(artifacts=[{"path": "../outside-demo.txt"}])
+                )
+                self.assertTrue(any("escapes workspace" in err for err in errors))
+                _, errors = handoff_bus.emit_handoff(
+                    self._draft(artifacts=[{"path": str(root / "artifacts" / "report.txt")}])
+                )
+                self.assertTrue(any("workspace-relative" in err for err in errors))
+                _, errors = handoff_bus.emit_handoff(
+                    self._draft(artifacts=[{"path": "artifacts/missing.txt"}])
+                )
+                self.assertTrue(any("not found" in err for err in errors))
+                _, errors = handoff_bus.emit_handoff(
+                    self._draft(artifacts=[{"path": "artifacts/report.txt", "sha256": "0" * 64}])
+                )
+                self.assertTrue(any("does not match" in err for err in errors))
+                self.assertFalse(handoffs_dir.exists())
+
+    def test_rejects_secret_like_manifest_content(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            handoffs_dir = root / "docs" / "handoffs"
+            fake_prefix = "sk" + "-"
+            fake_key = fake_prefix + "A1b2C3d4E5f6G7h8I9j0K1l2"
+            with (
+                patch.object(handoff_bus, "ROOT_DIR", root),
+                patch.object(handoff_bus, "HANDOFFS_DIR", handoffs_dir),
+                patch.object(handoff_bus, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            ):
+                _, errors = handoff_bus.emit_handoff(self._draft(summary=f"Leaked {fake_key} in prose."))
+                self.assertTrue(any("Secret-like content" in err for err in errors))
+                self.assertFalse(handoffs_dir.exists())
+
+    def test_cli_validate_and_scope_exemption(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            handoffs_dir = root / "docs" / "handoffs"
+            with (
+                patch.object(handoff_bus, "ROOT_DIR", root),
+                patch.object(handoff_bus, "HANDOFFS_DIR", handoffs_dir),
+                patch.object(handoff_bus, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            ):
+                manifest, errors = handoff_bus.emit_handoff(
+                    self._draft(),
+                    now=datetime(2026, 12, 25, 10, 0, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(errors, [])
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(handoff_bus.main(["validate"]), 0)
+                    self.assertEqual(
+                        handoff_bus.main(["validate", str(handoffs_dir / f"{manifest['id']}.json")]),
+                        0,
+                    )
+                    self.assertEqual(handoff_bus.main(["list", "--open", "--json"]), 0)
+                (handoffs_dir / "HO-20261225-9999.json").write_text("{not-json", encoding="utf-8")
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(handoff_bus.main(["validate"]), 1)
+        self.assertTrue(rsi_orchestrator.is_governance_exempt("docs/handoffs/HO-20261225-0001.json"))
 
 
 if __name__ == "__main__":

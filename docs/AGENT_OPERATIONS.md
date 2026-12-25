@@ -95,3 +95,14 @@ python evals/memory_engine.py --persona security
   - On the source protocol repo, agents always ask the human before syncing after a commit.
   - `AGENTS.md` uses `<!-- RSI-PROTOCOL:START / END -->` markers so project-specific rules under `## Project-Specific Rules` are preserved automatically; any pre-existing unmarked `AGENTS.md` is backed up to `evals/backups/AGENTS.md.<timestamp>.bak` for human-guided review.
   - Synced protocol files are automatically exempt from `Scope Guard` drift warnings in consumer repositories while remaining strictly guarded on the source protocol repository.
+
+---
+
+## 6. Cross-Skill Handoffs (`AHC-1`)
+
+Skills, agents, and humans exchange structured findings through the **Agent Handoff Contract v1** bus (`python evals/handoff_bus.py`):
+
+1. **Immutable Manifest Events:** Every handoff or reply is a standalone JSON file `docs/handoffs/HO-YYYYMMDD-NNNN.json` (`schema_version: "1.0"`). Replies reference the parent via `reply_to` and share `thread_id`; existing files are never rewritten.
+2. **Strict Validation:** `emit`/`validate` enforce required fields and enums, registered skill actors (`skills/<id>/SKILL.md` or `.agents/skills/<id>/SKILL.md`) or `agent`/`human` kinds, `task_id` presence in `docs/TASKS.md`, workspace-confined artifact paths with verified `sha256` hashes, and secret-pattern rejection.
+3. **Derived Thread Status:** `OPEN` (no reply yet), `ACKNOWLEDGED` (`ACK`/`ACCEPTED`/`ACKNOWLEDGED`), `RESOLVED` (`RESOLVED`/`CLOSED`/`APPROVED`/`PASS`), or `ESCALATED` (`ESCALATED`/`BLOCK` or `gate: "ESCALATE"`).
+4. **Consumption:** `inbox --to <skill>` lists unanswered messages addressed to a skill; `--pulse` prints `Handoffs: N open (M to <skill>)` when threads exist; `docs/handoffs/*` is Scope-Drift exempt as protocol telemetry.

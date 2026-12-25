@@ -58,12 +58,20 @@
 |                         |  |                         |  | [x] TASK-PRUNE-SCOPE-01 |
 |                         |  |                         |  | [x] TASK-TELEM-01       |
 |                         |  |                         |  | [x] TASK-DOCS-04        |
+|                         |  |                         |  | [x] TASK-HANDOFF-01     |
 +-------------------------+  +-------------------------+  +-------------------------+
 ```
 
 ---
 
 ## Active Sprint 01: Project Setup & Initialization
+
+- [x] **`TASK-HANDOFF-01` - Agent Handoff Contract v1 (`AHC-1`) Bus for Cross-Skill Communication**
+  - **Priority:** HIGH
+  - **Target files:** `evals/handoff_bus.py`, `evals/version_manager.py`, `evals/security_audit.py`, `evals/rsi_orchestrator.py`, `evals/tests/test_evals.py`, `AGENTS.md`, `README.md`, `docs/*.md`
+  - **Acceptance criteria:**
+    - [x] `TASK-HANDOFF-01.01`: Implement stdlib pure-ASCII `evals/handoff_bus.py` (`emit`, `reply`, `inbox`, `thread`, `list`, `validate`) with confined artifacts, sha256 verification, task/skill validation, secret rejection, and derived thread status; register it in sync and security allowlists.
+    - [x] `TASK-HANDOFF-01.02`: Exempt `docs/handoffs/` from scope drift, surface open handoffs in `--pulse`, document the contract, add unit tests, and validate `python evals/run_fullstack_eval.py` (`100/100 PASS`).
 
 - [x] **`TASK-SEC-SKILLS-01` - Hardened Skill-Pack Compatibility: Scan Skills Tests & Remove Audit False Positives**
   - **Priority:** HIGH
@@ -235,3 +243,4 @@
 | 2026-11-12 | TASK-TELEM-01 | Telemetry-Native Execution & Real Transcript Extraction (v2.1) | `evals/memory_engine.py`, `evals/run_fullstack_eval.py`, `evals/rsi_orchestrator.py`, `evals/telemetry_hook.py`, `.gitignore`, `docs/TASKS.md` |
 | 2026-11-12 | TASK-DOCS-04 | Update README for v2.1 Telemetry-Native Capabilities | `README.md`, `docs/TASKS.md` |
 | 2026-12-25 | TASK-SEC-SKILLS-01 | Harden Skill-Pack Compatibility: Scan Skills Tests & Remove Audit False Positives | `evals/security_audit.py`, `evals/tests/test_evals.py`, `docs/TASKS.md` |
+| 2026-12-25 | TASK-HANDOFF-01 | Agent Handoff Contract v1 (`AHC-1`) Bus for Cross-Skill Communication | `evals/handoff_bus.py`, `evals/version_manager.py`, `evals/security_audit.py`, `evals/rsi_orchestrator.py`, `evals/tests/test_evals.py`, `AGENTS.md`, `README.md`, `docs/*.md` |
