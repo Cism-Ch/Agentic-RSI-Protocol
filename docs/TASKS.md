@@ -12,6 +12,7 @@
 +-------------------------+  +-------------------------+  +-------------------------+
 | [>] IN PROGRESS (SP 01) |  |   [?] FUTURE BACKLOG    |  |       [X] ARCHIVES      |
 +-------------------------+  +-------------------------+  +-------------------------+
+|                         |  |                         |  | [x] TASK-SEC-SKILLS-01  |
 |                         |  |                         |  | [x] TASK-REL-06         |
 |                         |  |                         |  | [x] TASK-RSI-HYGIENE-01 |
 |                         |  |                         |  | [x] TASK-RSI-LOOP-01    |
@@ -63,6 +64,13 @@
 ---
 
 ## Active Sprint 01: Project Setup & Initialization
+
+- [x] **`TASK-SEC-SKILLS-01` - Hardened Skill-Pack Compatibility: Scan Skills Tests & Remove Audit False Positives**
+  - **Priority:** HIGH
+  - **Target files:** `evals/security_audit.py`, `evals/tests/test_evals.py`, `docs/TASKS.md`
+  - **Acceptance criteria:**
+    - [x] `TASK-SEC-SKILLS-01.01`: Scan `test_*.py`/`*_test.py` under `skills/` in secret and operational audits while ignoring Python docstrings/string-literal fixtures and dynamic template placeholders, plus skip doc-table `SUP-` rows in supply-chain scan.
+    - [x] `TASK-SEC-SKILLS-01.02`: Add stdlib unit tests in `evals/tests/test_evals.py` and validate `python evals/run_fullstack_eval.py` (`100/100 PASS`).
 
 - [x] **`TASK-REL-06` - Seal & Publish Protocol Release v0.4.0**
   - **Priority:** HIGH
@@ -226,3 +234,4 @@
 | 2026-11-06 | TASK-PRUNE-SCOPE-01 | Autonomous Stack Profiler, Lossless Skill Pruning & `[Scope: XS..XL]` Sizing | `evals/stack_inspector.py`, `evals/rsi_orchestrator.py`, `.gitignore`, `README.md`, `docs/ARCHITECTURE.md`, `docs/TASKS.md` |
 | 2026-11-12 | TASK-TELEM-01 | Telemetry-Native Execution & Real Transcript Extraction (v2.1) | `evals/memory_engine.py`, `evals/run_fullstack_eval.py`, `evals/rsi_orchestrator.py`, `evals/telemetry_hook.py`, `.gitignore`, `docs/TASKS.md` |
 | 2026-11-12 | TASK-DOCS-04 | Update README for v2.1 Telemetry-Native Capabilities | `README.md`, `docs/TASKS.md` |
+| 2026-12-25 | TASK-SEC-SKILLS-01 | Harden Skill-Pack Compatibility: Scan Skills Tests & Remove Audit False Positives | `evals/security_audit.py`, `evals/tests/test_evals.py`, `docs/TASKS.md` |
