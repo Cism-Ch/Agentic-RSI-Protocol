@@ -46,6 +46,7 @@ IGNORE_DIRS = {
 SECRET_SKIP_FILENAMES = {
     "security_audit.py", "trajectory_latest.json",
     "cognitive_state.json", "active_session.json", "sync_targets.json",
+    "telemetry_history.jsonl",
     "pnpm-lock.yaml", "package-lock.json", "yarn.lock",
     "bun.lock", "bun.lockb", "poetry.lock", "Cargo.lock"
 }
@@ -288,7 +289,7 @@ def audit_operational_patterns() -> list[dict]:
     return violations
 
 ALLOWED_EVAL_SCRIPTS = {
-    "handoff_bus.py", "memory_engine.py", "reset_rsi.py", "rsi_orchestrator.py",
+    "handoff_bus.py", "memory_engine.py", "memory_journal.py", "reset_rsi.py", "rsi_orchestrator.py",
     "run_fullstack_eval.py", "security_audit.py", "stack_inspector.py",
     "telemetry_hook.py", "version_manager.py", "test_evals.py"
 }

@@ -108,3 +108,4 @@ docs/files/*
 .agents/telemetry/active_session.json
 .agents/telemetry/cognitive_state.json
 .agents/telemetry/sync_targets.json
+.agents/telemetry/telemetry_history.jsonl

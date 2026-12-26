@@ -106,3 +106,14 @@ Skills, agents, and humans exchange structured findings through the **Agent Hand
 2. **Strict Validation:** `emit`/`validate` enforce required fields and enums, registered skill actors (`skills/<id>/SKILL.md` or `.agents/skills/<id>/SKILL.md`) or `agent`/`human` kinds, `task_id` presence in `docs/TASKS.md`, workspace-confined artifact paths with verified `sha256` hashes, and secret-pattern rejection.
 3. **Derived Thread Status:** `OPEN` (no reply yet), `ACKNOWLEDGED` (`ACK`/`ACCEPTED`/`ACKNOWLEDGED`), `RESOLVED` (`RESOLVED`/`CLOSED`/`APPROVED`/`PASS`), or `ESCALATED` (`ESCALATED`/`BLOCK` or `gate: "ESCALATE"`).
 4. **Consumption:** `inbox --to <skill>` lists unanswered messages addressed to a skill; `--pulse` prints `Handoffs: N open (M to <skill>)` when threads exist; `docs/handoffs/*` is Scope-Drift exempt as protocol telemetry.
+
+---
+
+## 7. Project Memory Journal (`docs/memory/`)
+
+Durable decisions, rationale, and lessons-later live in an append-only ledger managed by `python evals/memory_journal.py`:
+
+1. **Versioned Ledger:** `docs/memory/journal.jsonl` stores one JSON event per line (`DECISION`, `FINDING`, `LESSON`, `QUESTION`, `TELEMETRY`, `STATUS`), with rationale, rejected alternatives, tags, confidence, open questions, next review dates, and links (`task_id`, `handoff_id`, `rule_ids`). `docs/memory/MEMORY.md` is regenerated via `render`.
+2. **Derived Status:** Never edit prior events. `resolve <MEM-ID> --status RESOLVED|SUPERSEDED|ESCALATED|ABANDONED --note "..." --ref <commit|HO-ID|task>` appends a `STATUS` event linked by `supersedes`; `list --open`, `--pulse`, and dashboards fold the effective status.
+3. **Evidence & Safety:** Evidence paths are workspace-confined with `sha256`; `task_id` links must exist in `docs/TASKS.md`; secret-like content is rejected; raw prompts are never stored.
+4. **Local Run Telemetry:** `evals/telemetry_hook.py` appends detailed run records to gitignored `.agents/telemetry/telemetry_history.jsonl` (rotated, secret-screened). Only summaries belong in the shared journal (`add --type TELEMETRY`).

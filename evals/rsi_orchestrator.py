@@ -68,6 +68,8 @@ def is_governance_exempt(file_path: str) -> bool:
         return True
     if fnmatch.fnmatch(file_path, "docs/handoffs/*"):
         return True
+    if fnmatch.fnmatch(file_path, "docs/memory/*"):
+        return True
     if is_consumer_project():
         for pat in CONSUMER_SYNCED_PROTOCOL_PATTERNS:
             if file_path == pat or fnmatch.fnmatch(file_path, pat):
@@ -478,7 +480,23 @@ def check_guardrails(strict_scope: bool = False) -> bool:
             else:
                 print(f"[OK] {mod.name}: {cnt}/{MAX_MODULE_LINES} lines")
 
-    # 3. Scope drift check against active [-] task in docs/TASKS.md
+    # 3. Project memory journal integrity check
+    try:
+        import memory_journal
+        if memory_journal.JOURNAL_PATH.exists():
+            mem_errors = memory_journal.validate_journal_path(memory_journal.JOURNAL_PATH)
+            if mem_errors:
+                for err in mem_errors[:10]:
+                    print(f"[FAIL] [Memory Journal] {err}")
+                passed = False
+            else:
+                mem_entries, _ = memory_journal.derive_entries()
+                print(f"[OK] docs/memory/journal.jsonl valid ({len(mem_entries)} entries)")
+    except Exception as exc:
+        print(f"[FAIL] [Memory Journal] Validation crashed: {exc}")
+        passed = False
+
+    # 4. Scope drift check against active [-] task in docs/TASKS.md
     scope_ok = check_scope_drift(strict=strict_scope)
     if not scope_ok:
         passed = False
@@ -650,6 +668,19 @@ def run_session_pulse() -> None:
                 for dest, cnt in sorted(ho.get("open_by_to", {}).items(), key=lambda kv: (-kv[1], kv[0]))
             ) or "none"
             print(f"   Handoffs       : {ho['open']} open ({to_bits}) | {ho['resolved']} resolved | {ho['escalated']} escalated")
+    except Exception:
+        pass
+
+    try:
+        import memory_journal
+        mj = memory_journal.summarize_journal()
+        if mj.get("total", 0) > 0:
+            latest = mj.get("latest") or {}
+            print(
+                f"   Memory Journal : {mj['open']} open ({mj['open_decisions']} decisions, "
+                f"{mj['open_findings']} findings, {mj['open_questions']} questions) | {mj['total']} entries | "
+                f"last: {latest.get('id', '?')} [{latest.get('type', '?')}]"
+            )
     except Exception:
         pass
 

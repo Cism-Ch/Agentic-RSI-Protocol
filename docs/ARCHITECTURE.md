@@ -72,6 +72,7 @@ Rather than relying solely on passive markdown instructions or heavy post-facto 
 | Script | Purpose | Output Guarantee |
 | :--- | :--- | :--- |
 | `handoff_bus.py` | Agent Handoff Contract v1 (AHC-1) immutable JSON handoff bus (`docs/handoffs/`) with artifact `sha256`, task/skill validation, and derived thread status. | Pure ASCII + Exit codes |
+| `memory_journal.py` | Append-only project memory journal (`docs/memory/journal.jsonl`) for decisions, rationale, alternatives, findings, lessons, and open questions with derived status and `MEMORY.md` rendering. | Pure ASCII + Exit codes |
 | `memory_engine.py` | Audits module limits, injects context rules, and diagnoses failure patterns (`--diagnose`). | Pure ASCII (`[OK]`, `[FAIL]`) |
 | `run_fullstack_eval.py` | Multi-package manager test runner (pnpm, bun, yarn, npm, python). | Structured JSON report |
 | `security_audit.py` | Detects hardcoded secrets, operational anti-patterns, ASCII violations, and `.gitignore` flaws. | Pure ASCII (`[SUCCESS]`) |

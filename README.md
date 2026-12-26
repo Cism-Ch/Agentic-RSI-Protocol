@@ -12,7 +12,7 @@
 > **A deterministic runtime specification, cognitive compass, and closed feedback loop designed for modern autonomous coding agents.**
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![Protocol Version](https://img.shields.io/badge/Protocol-v0.4.0-blue.svg)](VERSION)
+[![Protocol Version](https://img.shields.io/badge/Protocol-v0.5.0-blue.svg)](VERSION)
 [![Python Version](https://img.shields.io/badge/python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Status](https://img.shields.io/badge/RSI%20Judge-100%2F100%20PASS-brightgreen.svg)]()
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)]()
@@ -57,6 +57,7 @@ It establishes an inviolable operational contract between human developers and a
   - [11. Telemetry-Native Execution & Observability](#11-telemetry-native-execution--zero-estimation-observability)
   - [12. On-Demand Specialist Agent (`rsi-specialist`) & Pre-Commit Sprint Gate](#12-on-demand-specialist-agent-rsi-specialist--pre-commit-sprint-gate)
   - [13. Agent Handoff Contract v1 (AHC-1) Cross-Skill Bus](#13-agent-handoff-contract-v1-ahc-1-cross-skill-bus)
+  - [14. Project Memory Journal (Durable Decisions & Telemetry History)](#14-project-memory-journal-durable-decisions--telemetry-history)
 - [Protocol Versioning Specification](#protocol-versioning-specification)
 - [Quick Start Guide](#quick-start-guide)
   - [Using as a GitHub Template](#using-as-a-github-template)
@@ -316,6 +317,14 @@ Skills and agents exchange structured handoffs through immutable JSON manifests 
 - **Derived Thread Status:** `OPEN -> ACKNOWLEDGED -> RESOLVED | ESCALATED` is computed from the latest reply, never stored mutably. `docs/handoffs/*` is exempt from Scope Drift, and `--pulse` reports open handoffs (`Handoffs: N open (M to <skill>)`).
 - **CLI:** `emit --file <draft.json>`, `reply <HO-ID> --outcome <...> --summary <...> [--gate ALLOW|WARN|BLOCK|ESCALATE]`, `inbox --to <skill> [--all] [--json]`, `thread <HO-ID>`, `list [--open] [--json]`, `validate [paths...]`.
 
+### 14. Project Memory Journal (Durable Decisions & Telemetry History)
+Durable project memory extends tasks and procedural rules with an append-only ledger in `docs/memory/journal.jsonl` plus a generated human view `docs/memory/MEMORY.md`, managed by `evals/memory_journal.py` (stdlib only, pure ASCII):
+- **Event Types:** `DECISION`, `FINDING`, `LESSON`, `QUESTION`, `TELEMETRY`, and `STATUS`. Every event has `id` (`MEM-YYYYMMDD-NNNN`), `created_at`, `actor` (`human|agent|skill` + optional `model`), `title`, `summary`, optional `rationale`, `alternatives` (rejected options and reasons), `evidence` (workspace-confined paths + `sha256`), `tags`, `confidence`, `open_questions`, `next_review`, and links (`task_id`, `sprint_id`, `handoff_id`, `rule_ids`).
+- **Derived Status (No In-Place Mutations):** `OPEN` -> `RESOLVED | SUPERSEDED | ESCALATED | ABANDONED` via appended `STATUS` events (`supersedes` + `resolution` with `note` and `ref`). `list --open` exposes actionable memory; `--pulse` and `--guardrail` surface and validate it.
+- **Validation:** Rejects unknown tasks (when `task_id` is supplied), paths escaping the workspace or traversing symlinks, `sha256` mismatches, unknown fields, malformed dates, and secret-like content. `docs/memory/*` is Scope-Drift exempt.
+- **Local Telemetry History:** `telemetry_hook.py` appends full local run records (tokens, cost, model, attempts, `telemetry_source`, scope drift, injected rules, failed steps) to gitignored `.agents/telemetry/telemetry_history.jsonl` (rotated; no raw prompts). `docs/memory/journal.jsonl` remains the versioned, shareable memory ledger readable by external dashboards.
+- **CLI:** `add --type <TYPE> --title ... --summary ...`, `decide --title ... --summary ... --rationale ...`, `append --file <draft.json|drafts.jsonl>`, `resolve <MEM-ID> --status <...> --note ... [--ref ...]`, `list [--open] [--type T] [--task-id T] [--json]`, `show <MEM-ID>`, `summary [--json]`, `render [--out PATH]`, `validate [paths...]`.
+
 ---
 
 ## Protocol Versioning Specification
@@ -473,6 +482,7 @@ Agentic-RSI-Protocol/
 |-- evals/
 |   |-- handoff_bus.py                # AHC-1 immutable JSON handoff bus (emit/reply/inbox/validate)
 |   |-- memory_engine.py             # Memory auditor, rule injector & --diagnose reflex
+|   |-- memory_journal.py            # Append-only project memory journal CLI (decide/add/resolve/render)
 |   |-- reset_rsi.py                 # Pure ASCII task & changelog reset engine
 |   |-- rsi_orchestrator.py          # Session pulse, scope guard, retries & auto-rollover
 |   |-- run_fullstack_eval.py        # Adaptive deterministic judge (multi-package managers)
@@ -487,6 +497,7 @@ Agentic-RSI-Protocol/
 |   |-- ARCHITECTURE.md              # In-depth architectural guide & diagrams
 |   |-- TASKS.md                     # Single Source of Truth task registry (< 250L)
 |   |-- handoffs/                    # Immutable AHC-1 handoff manifests (HO-YYYYMMDD-NNNN.json)
+|   |-- memory/                      # Versioned memory ledger (journal.jsonl + generated MEMORY.md)
 |   \-- archive/tasks/               # Rollover folder for completed sprint archives
 |-- .gitignore                       # Production-grade secret, log, and cache exclusion
 |-- AGENTS.md                        # Formal AI agent contract & behavioral charter
@@ -508,6 +519,7 @@ All tools are in `evals/` and require Python 3.10+:
 | `python evals/run_fullstack_eval.py` | Runs all deterministic checks (`shell=False`) including `eval_unit_tests` with per-step `duration_ms` timing | `--quick` (skips prod build), `--no-telemetry` |
 | `python evals/security_audit.py` | Scans for leaked secrets, operational anti-patterns, pure ASCII (`evals/**/*.py`), and supply-chain/agent integrity | *(None)* |
 | `python evals/handoff_bus.py` | AHC-1 immutable JSON handoff bus across skills/agents (`docs/handoffs/`) with confined artifact hashes and secret/task validation | `emit --file`, `reply <HO-ID>`, `inbox --to <skill>`, `thread <HO-ID>`, `list`, `validate` |
+| `python evals/memory_journal.py` | Project memory journal: durable decisions/rationale, findings, lessons, questions, evidence hashes, and derived resolution status (`docs/memory/`) | `add`, `decide`, `append --file`, `resolve <MEM-ID>`, `list`, `show`, `summary`, `render`, `validate` |
 | `python evals/memory_engine.py` | Audits module (`<80L`), persona (`<40L`) & unique rule IDs, auto-discovers/injects modules, proposes Phase 3 rules, extracts personas, or diagnoses failures | `--audit`, `--inject [files...]`, `--diagnose`, `--propose`, `--persona NAME`, `--list-personas` |
 | `python evals/stack_inspector.py` | Autonomous stack profiler, O(1) topological map, Blast Radius, and lossless skill pruner | `--map`, `--impact <file>`, `--profile`, `--prune-skills`, `--dry-run` |
 | `python evals/reset_rsi.py` | Resets task registry and changelog to a clean template baseline | `--dry-run`, `--force`, `--no-backup` |

@@ -21,6 +21,7 @@ if str(EVALS_DIR) not in sys.path:
 
 import handoff_bus
 import memory_engine
+import memory_journal
 import rsi_orchestrator
 import run_fullstack_eval
 import security_audit
@@ -816,7 +817,245 @@ class TestHandoffBus(unittest.TestCase):
                 (handoffs_dir / "HO-20261225-9999.json").write_text("{not-json", encoding="utf-8")
                 with redirect_stdout(io.StringIO()):
                     self.assertEqual(handoff_bus.main(["validate"]), 1)
+        self.assertTrue(rsi_orchestrator.is_governance_exempt("docs/memory/journal.jsonl"))
         self.assertTrue(rsi_orchestrator.is_governance_exempt("docs/handoffs/HO-20261225-0001.json"))
+
+
+class TestMemoryJournal(unittest.TestCase):
+    def _make_workspace(self, root: Path) -> Path:
+        (root / "docs").mkdir(parents=True)
+        (root / "docs" / "TASKS.md").write_text(
+            "- [-] **`TASK-DEMO-01` - Demo task**\n",
+            encoding="utf-8",
+        )
+        (root / "artifacts").mkdir()
+        (root / "artifacts" / "report.txt").write_text("audit evidence\n", encoding="utf-8")
+        return root
+
+    def _patches(self, root: Path):
+        journal_dir = root / "docs" / "memory"
+        return (
+            patch.object(memory_journal, "ROOT_DIR", root),
+            patch.object(memory_journal, "JOURNAL_DIR", journal_dir),
+            patch.object(memory_journal, "JOURNAL_PATH", journal_dir / "journal.jsonl"),
+            patch.object(memory_journal, "MEMORY_MD_PATH", journal_dir / "MEMORY.md"),
+            patch.object(memory_journal, "TASKS_PATH", root / "docs" / "TASKS.md"),
+            patch.object(
+                memory_journal,
+                "TELEMETRY_HISTORY_PATH",
+                root / ".agents" / "telemetry" / "telemetry_history.jsonl",
+            ),
+        )
+
+    def _decision(self, **overrides) -> dict:
+        draft = {
+            "type": "DECISION",
+            "actor": {"kind": "human", "id": "owner"},
+            "title": "Adopt append-only ledger",
+            "summary": "Store project memory as JSONL events.",
+            "rationale": "Preserves history and enables external dashboards.",
+            "alternatives": [{"option": "Mutable Markdown", "reason": "Loses diffable audit trail."}],
+            "evidence": ["artifacts/report.txt"],
+            "task_id": "TASK-DEMO-01",
+            "tags": ["memory", "rsi"],
+            "confidence": "HIGH",
+            "open_questions": ["When should entries be archived?"],
+            "next_review": "2027-01-15",
+        }
+        draft.update(overrides)
+        return draft
+
+    def test_append_resolve_render_and_summary(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            p1, p2, p3, p4, p5, p6 = self._patches(root)
+            with p1, p2, p3, p4, p5, p6:
+                event = memory_journal.append_event(
+                    self._decision(),
+                    now=datetime(2026, 12, 26, 10, 0, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(event["id"], "MEM-20261226-0001")
+                self.assertEqual(event["status"], "OPEN")
+                self.assertRegex(event["evidence"][0]["sha256"], r"^[a-f0-9]{64}$")
+                self.assertEqual(memory_journal.summarize_journal()["open_decisions"], 1)
+
+                second = memory_journal.append_event(
+                    {
+                        "type": "QUESTION",
+                        "actor": {"kind": "skill", "id": "demo-skill"},
+                        "title": "Retention policy?",
+                        "summary": "Confirm retention window for the ledger.",
+                    },
+                    now=datetime(2026, 12, 26, 10, 5, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(second["id"], "MEM-20261226-0002")
+
+                status_event = memory_journal.append_event(
+                    {
+                        "type": "STATUS",
+                        "actor": {"kind": "agent", "id": "lead"},
+                        "title": "Resolve decision",
+                        "summary": "Decision accepted.",
+                        "status": "RESOLVED",
+                        "supersedes": event["id"],
+                        "resolution": {"note": "Implemented in journal CLI.", "ref": "commit:abc123"},
+                    },
+                    now=datetime(2026, 12, 26, 11, 0, 0, tzinfo=timezone.utc),
+                )
+                self.assertEqual(status_event["id"], "MEM-20261226-0003")
+
+                entries, status_events = memory_journal.derive_entries()
+                self.assertEqual(len(entries), 2)
+                self.assertEqual(len(status_events), 1)
+                resolved = [e for e in entries if e["id"] == event["id"]][0]
+                self.assertEqual(resolved["effective_status"], "RESOLVED")
+                self.assertEqual(resolved["resolution"]["ref"], "commit:abc123")
+                self.assertEqual([e["id"] for e in memory_journal.list_entries(open_only=True)], [second["id"]])
+
+                summary = memory_journal.summarize_journal()
+                self.assertEqual(summary["total"], 2)
+                self.assertEqual(summary["open"], 1)
+                self.assertEqual(summary["closed"], 1)
+                self.assertEqual(summary["open_questions"], 1)
+
+                markdown = memory_journal.render_markdown()
+                self.assertIn("Adopt append-only ledger", markdown)
+                self.assertIn("Alternative rejected", markdown)
+                self.assertIn("RESOLVED", markdown)
+                self.assertIn("Retention policy?", markdown)
+
+                self.assertEqual(memory_journal.validate_journal_path(memory_journal.JOURNAL_PATH), [])
+                with redirect_stdout(io.StringIO()):
+                    self.assertEqual(memory_journal.main(["validate"]), 0)
+                    self.assertEqual(memory_journal.main(["render"]), 0)
+                    self.assertEqual(memory_journal.main(["list", "--open", "--json"]), 0)
+                    self.assertEqual(memory_journal.main(["summary", "--json"]), 0)
+                    self.assertEqual(
+                        memory_journal.main([
+                            "add", "--type", "LESSON", "--title", "Keep secrets out",
+                            "--summary", "Journal rejects secret-like content.",
+                            "--rationale", "Shared ledger may be rendered in dashboards.",
+                        ]),
+                        0,
+                    )
+                    self.assertEqual(memory_journal.main(["resolve", second["id"], "--status", "ABANDONED", "--note", "Out of scope"]), 0)
+                self.assertTrue(memory_journal.MEMORY_MD_PATH.exists())
+                entries, _ = memory_journal.derive_entries()
+                self.assertEqual(len(entries), 3)
+                self.assertEqual(
+                    [e["id"] for e in entries if e["id"] == second["id"]][0],
+                    second["id"],
+                )
+                self.assertEqual(
+                    [e["effective_status"] for e in entries if e["id"] == second["id"]][0],
+                    "ABANDONED",
+                )
+
+    def test_rejects_bad_events_atomically(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            p1, p2, p3, p4, p5, p6 = self._patches(root)
+            with p1, p2, p3, p4, p5, p6:
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event(self._decision(task_id="TASK-MISSING-99"))
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event(self._decision(evidence=["../escape.txt"]))
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event(
+                        self._decision(evidence=[{"path": "artifacts/report.txt", "sha256": "0" * 64}])
+                    )
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event(self._decision(unknown_field="nope"))
+                fake_prefix = "sk" + "-"
+                fake_key = fake_prefix + "A1b2C3d4E5f6G7h8I9j0K1l2"
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event(self._decision(summary=f"Leaked {fake_key} in prose."))
+                self.assertFalse(memory_journal.JOURNAL_PATH.exists())
+
+                # Batch validation must not partially append.
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_events([
+                        self._decision(),
+                        self._decision(task_id="TASK-MISSING-99"),
+                    ])
+                self.assertFalse(memory_journal.JOURNAL_PATH.exists())
+
+                first = memory_journal.append_event(self._decision())
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event({**self._decision(), "id": first["id"]})
+                with self.assertRaises(memory_journal.JournalError):
+                    memory_journal.append_event({
+                        "type": "STATUS",
+                        "actor": {"kind": "human", "id": "owner"},
+                        "title": "Bad link",
+                        "summary": "Unknown target",
+                        "status": "RESOLVED",
+                        "supersedes": "MEM-20261226-9999",
+                        "resolution": {"note": "n/a"},
+                    })
+
+    def test_task_lookup_includes_rolled_over_archive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            archive = root / "docs" / "archive" / "tasks"
+            archive.mkdir(parents=True)
+            (archive / "sprint_archive_2099_01.md").write_text(
+                "- [x] **`TASK-ARCH-01` - Archived task**\n", encoding="utf-8"
+            )
+            p1, p2, p3, p4, p5, p6 = self._patches(root)
+            with p1, p2, p3, p4, p5, p6:
+                event = memory_journal.append_event(self._decision(task_id="TASK-ARCH-01"))
+                self.assertEqual(event["task_id"], "TASK-ARCH-01")
+                self.assertEqual(memory_journal.validate_journal_path(memory_journal.JOURNAL_PATH), [])
+
+    def test_telemetry_history_and_hook_append(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = self._make_workspace(Path(tmp))
+            p1, p2, p3, p4, p5, p6 = self._patches(root)
+            with p1, p2, p3, p4, p5, p6, patch.object(telemetry_hook, "ROOT_DIR", root):
+                target = memory_journal.append_telemetry_history({
+                    "task_id": "TASK-DEMO-01",
+                    "status": "SUCCESS",
+                    "telemetry_source": "LIVE_TRANSCRIPT",
+                    "prompt_tokens": 42,
+                })
+                self.assertIsNotNone(target)
+                history = memory_journal.load_telemetry_history(limit=10)
+                self.assertEqual(len(history), 1)
+                self.assertEqual(history[0]["kind"], "RUN")
+
+                telemetry_hook._append_telemetry_history(
+                    traj_data={
+                        "total_score": 100,
+                        "status": "PASS",
+                        "checks": [{"step": "security_audit", "passed": True}],
+                    },
+                    task_id="TASK-DEMO-01",
+                    task_title="Demo task",
+                    sprint_id="SPRINT-01",
+                    agent_name="tester",
+                    model="demo-model",
+                    attempts=1,
+                    duration_sec=1.5,
+                    useful_actions=3,
+                    wasted_actions=0,
+                    prompt_tokens=100,
+                    output_tokens=50,
+                    cached_tokens=0,
+                    telemetry_source="ESTIMATED_FALLBACK",
+                    scope_drift_count=0,
+                    injected_rules=["R-DEMO-01"],
+                )
+                history = memory_journal.load_telemetry_history(limit=10)
+                self.assertEqual(len(history), 2)
+                self.assertEqual(history[-1]["task_id"], "TASK-DEMO-01")
+                self.assertEqual(history[-1]["status"], "SUCCESS")
+                self.assertEqual(history[-1]["telemetry_source"], "ESTIMATED_FALLBACK")
+
+                fake_prefix = "sk" + "-"
+                fake_key = fake_prefix + "A1b2C3d4E5f6G7h8I9j0K1l2"
+                self.assertIsNone(memory_journal.append_telemetry_history({"note": f"leak {fake_key}"}))
+                self.assertEqual(len(memory_journal.load_telemetry_history(limit=10)), 2)
 
 
 if __name__ == "__main__":

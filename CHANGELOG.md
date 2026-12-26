@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-26
+
+### Added
+- Project Memory Journal (`evals/memory_journal.py`): append-only `docs/memory/journal.jsonl` (`DECISION`, `FINDING`, `LESSON`, `QUESTION`, `TELEMETRY`, `STATUS` events) with rationale, rejected alternatives, evidence `sha256` hashes, task/handoff/rule links, derived resolution status, generated `docs/memory/MEMORY.md`, and CLI commands (`add`, `decide`, `append`, `resolve`, `list`, `show`, `summary`, `render`, `validate`).
+- Local detailed telemetry history: `evals/telemetry_hook.py` appends rotated, secret-screened run records to gitignored `.agents/telemetry/telemetry_history.jsonl` (no raw prompts).
+- Unit tests for the memory journal (status folding, validation, rendering, telemetry history append).
+
+### Changed
+- `evals/rsi_orchestrator.py`: `--pulse` reports open memory entries, `--guardrail` validates the journal, and `docs/memory/*` is Scope-Drift exempt.
+- `evals/version_manager.py`: syncs `memory_journal.py`, adds `telemetry_history.jsonl` to gitignore hygiene, creates `docs/memory/`, and registers the `rsi:journal` script.
+- Documentation (`AGENTS.md`, `.agents/workflows/rsi-feature.md`, `README.md`, `docs/ARCHITECTURE.md`, `docs/AGENT_OPERATIONS.md`) updated with decision-memory and skill-output routing.
+
 ## [0.4.0] - 2026-11-27
 
 ### Added
