@@ -24,7 +24,7 @@ The **Recursive Self-Improvement (RSI) Protocol** is a language-agnostic enginee
 
 It establishes an inviolable operational contract between human developers and autonomous coding agents: eliminating context saturation, preventing unverified mutations, enforcing deterministic evaluation, and enabling agents to distill debugging lessons into durable procedural memory.
 
-> **New:** Read the dedicated **[Agent Operations Guide (`docs/AGENT_OPERATIONS.md`)](docs/AGENT_OPERATIONS.md)** for a complete reference on how Lead and `rsi-specialist` agents collaborate, handle blockers (`[!] BLOCKED`), audit pre-commit security/performance, and capitalize rules.
+> **New:** Read the dedicated **[Agent Operations Guide (`docs/AGENT_OPERATIONS.md`)](docs/AGENT_OPERATIONS.md)** for a complete reference on how Lead and `rsi-specialist` agents collaborate, handle blockers (`[!] BLOCKED`), audit pre-commit security/performance, and capitalize rules. For standalone skills and skill packs, read the **[Skill RSI Interop Contract (`docs/RSI_INTEROP.md`)](docs/RSI_INTEROP.md)** summary in [section 15](#15-skill-rsi-interop-contract-profiles-sidecars--journal-drafts).
 
 ---
 

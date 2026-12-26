@@ -81,6 +81,13 @@
     - [x] Link and summarize the contract in `README.md`, `docs/AGENT_OPERATIONS.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md`; record changes in `CHANGELOG.md`.
     - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`.
 
+- [x] **`TASK-INTEROP-02` - Make RSI Interop Contract Link & Section Visible in Protocol README**
+  - **Priority:** HIGH
+  - **Target files:** `README.md`, `docs/TASKS.md`
+  - **Acceptance criteria:**
+    - [x] Add a top-of-README callout linking `docs/RSI_INTEROP.md` and README section 15 (Skill RSI Interop Contract); verify the section, TOC entry, layout entry and remote raw README all contain it.
+    - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`; push to `origin/main`.
+
 ---
 
 ## Completed Tasks History
