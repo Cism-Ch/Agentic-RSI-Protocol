@@ -12,6 +12,7 @@
 +-------------------------+  +-------------------------+  +-------------------------+
 | [>] IN PROGRESS (SP 01) |  |   [?] FUTURE BACKLOG    |  |       [X] ARCHIVES      |
 +-------------------------+  +-------------------------+  +-------------------------+
+|                         |  |                         |  | [x] TASK-REL-07         |
 |                         |  |                         |  | [x] TASK-SEC-SKILLS-01  |
 |                         |  |                         |  | [x] TASK-REL-06         |
 |                         |  |                         |  | [x] TASK-RSI-HYGIENE-01 |
@@ -65,6 +66,13 @@
 ---
 
 ## Active Sprint 01: Project Setup & Initialization
+
+- [x] **`TASK-REL-07` - Seal & Publish Protocol Release v0.5.0**
+  - **Priority:** HIGH
+  - **Target files:** `CHANGELOG.md`, `docs/TASKS.md`
+  - **Acceptance criteria:**
+    - [x] `TASK-REL-07.01`: Fold the `[Unreleased]` Skill RSI Interop Contract entries into `[0.5.0] - 2026-12-26` and keep an empty `[Unreleased]` section.
+    - [x] `TASK-REL-07.02`: Validate `100/100 PASS` + `--guardrail`, commit, and push tag `v0.5.0` (triggers the GitHub Release workflow).
 
 - [x] **`TASK-MEMORY-01` - Project Memory Journal, Local Telemetry History & RSI Skill Interop Contract**
   - **Priority:** HIGH
