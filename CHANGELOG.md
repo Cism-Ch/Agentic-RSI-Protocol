@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+- **Skill RSI Interop Contract (`docs/RSI_INTEROP.md`)**: canonical specification for `resources/rsi-profile.json`, standalone `--tasks-out` backlog snippets, `rsi-handoff.json` AHC-1 sidecar drafts, `--journal-out` memory journal drafts, deterministic gate mapping, host merge workflow, and pack mirror validation.
+
+### Changed
+- `README.md`, `docs/AGENT_OPERATIONS.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md` document and link the Skill RSI Interop Contract.
+
 ## [0.5.0] - 2026-12-26
 
 ### Added

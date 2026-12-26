@@ -73,6 +73,14 @@
     - [x] `TASK-MEMORY-01.01`: Implement pure-ASCII stdlib `evals/memory_journal.py` (append-only `docs/memory/journal.jsonl`, `add`/`decide`/`append`/`resolve`/`list`/`show`/`summary`/`render`/`validate`, derived status, evidence sha256, task/handoff checks, secret scan) with unit tests.
     - [x] `TASK-MEMORY-01.02`: Append rotated local run telemetry to `.agents/telemetry/telemetry_history.jsonl`, integrate memory into `--pulse`/`--guardrail`/Scope Drift/sync/security allowlists, update docs, and pass `run_fullstack_eval.py` (`100/100 PASS`).
 
+- [x] **`TASK-INTEROP-01` - Skill RSI Interop Contract Documentation & Protocol Cross-Links**
+  - **Priority:** MEDIUM
+  - **Target files:** `docs/RSI_INTEROP.md`, `docs/AGENT_OPERATIONS.md`, `docs/ARCHITECTURE.md`, `README.md`, `AGENTS.md`, `CHANGELOG.md`, `docs/TASKS.md`
+  - **Acceptance criteria:**
+    - [x] Author canonical `docs/RSI_INTEROP.md` covering profile schema, `--tasks-out`/`--handoff-out`/`--journal-out` formats, gate mapping, host merge workflow, security rules, reference implementations, and pack mirroring.
+    - [x] Link and summarize the contract in `README.md`, `docs/AGENT_OPERATIONS.md`, `docs/ARCHITECTURE.md`, and `AGENTS.md`; record changes in `CHANGELOG.md`.
+    - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`.
+
 ---
 
 ## Completed Tasks History

@@ -117,3 +117,14 @@ Durable decisions, rationale, and lessons-later live in an append-only ledger ma
 2. **Derived Status:** Never edit prior events. `resolve <MEM-ID> --status RESOLVED|SUPERSEDED|ESCALATED|ABANDONED --note "..." --ref <commit|HO-ID|task>` appends a `STATUS` event linked by `supersedes`; `list --open`, `--pulse`, and dashboards fold the effective status.
 3. **Evidence & Safety:** Evidence paths are workspace-confined with `sha256`; `task_id` links must exist in `docs/TASKS.md`; secret-like content is rejected; raw prompts are never stored.
 4. **Local Run Telemetry:** `evals/telemetry_hook.py` appends detailed run records to gitignored `.agents/telemetry/telemetry_history.jsonl` (rotated, secret-screened). Only summaries belong in the shared journal (`add --type TELEMETRY`).
+
+---
+
+## 8. Skill RSI Interop Contract (Profiles, Sidecars & Journal Drafts)
+
+Standalone skills and skill packs integrate through the optional contract specified in [`docs/RSI_INTEROP.md`](RSI_INTEROP.md):
+
+1. **Profile (`resources/rsi-profile.json`):** Declares `schema_version`, `skill`, `domain`, `task_prefix`, `record_prefix`, `handoff_target`, and `capabilities` (`tasks_out`, `handoff_out`, `journal_out`). Capabilities may be `false`; read-only aggregators such as `cognitive-heartbeat` declare all `false` and emit no drafts.
+2. **Standalone outputs:** `--tasks-out` writes a deterministic `TASK-<DOMAIN>-XX` Markdown backlog snippet; `--handoff-out` writes `rsi-handoff.json` (workspace-relative hashed artifacts, `learning_candidates`, `journal_events`, and an emit-ready AHC-1 `handoff` draft); `--journal-out` writes JSONL memory journal drafts (`FINDING`/`TELEMETRY`, `actor`, `status: "OPEN"`, no `evidence` required).
+3. **Host-only merge:** Skills never write `docs/TASKS.md`, `docs/handoffs/`, or `docs/memory/`. Review and merge backlog snippets after `--rollover`, emit the sidecar's `handoff` via `handoff_bus.py emit --file <draft>`, and append journal drafts via `memory_journal.py append --file <drafts.jsonl>` then `render`.
+4. **Gate discipline:** Gates are `ALLOW`, `WARN`, `BLOCK`, `ESCALATE`; never downgrade `BLOCK`/`ESCALATE` without a verified re-run or human resolution. Artifacts are workspace-confined with `sha256`, secrets are redacted or rejected, and Python scripts remain pure ASCII with zero external dependencies.

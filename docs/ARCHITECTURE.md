@@ -65,6 +65,9 @@ Rather than relying solely on passive markdown instructions or heavy post-facto 
 1. **A Priori Cognitive Routing (`.agents/rules/modules/pattern_recognition.md`):** Guides the LLM before code generation using System 1/System 2 task classification (`[R-PAT-01]`), $O(1)$ structural mimicry (`[R-PAT-02]`), topological awareness (`[R-PAT-05]`), and strict scope discipline (`[R-PAT-06]`).
 2. **A Posteriori Reflex Engine (`evals/memory_engine.py`, `evals/security_audit.py`, `evals/stack_inspector.py`, `evals/rsi_orchestrator.py`):** Provides `< 10ms` deterministic error signature matching (`--diagnose`), computes reverse-dependency Blast Radius (`--impact <file>`), enforces `Target files` scope alignment (`--scope`), and mechanically blocks operational anti-patterns (public secret env vars, non-singleton ORM clients, and dynamic `eval()` execution).
 
+### Pillar E: Skill RSI Interop Contract
+Standalone skills and skill packs integrate with the protocol through an optional, file-based contract documented in [`docs/RSI_INTEROP.md`](RSI_INTEROP.md). A skill ships `resources/rsi-profile.json` and may emit standalone `--tasks-out` backlog snippets, `rsi-handoff.json` AHC-1 sidecar drafts, and `--journal-out` memory journal drafts. Skills never mutate protocol SSOT files directly; hosts merge outputs through `--rollover`, `handoff_bus.py emit`, and `memory_journal.py append`. This keeps skills usable outside the protocol while preserving immutable handoffs, hashed artifacts, and append-only project memory.
+
 ---
 
 ## 3. Tooling Ecosystem (`evals/`)

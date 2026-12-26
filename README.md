@@ -58,6 +58,7 @@ It establishes an inviolable operational contract between human developers and a
   - [12. On-Demand Specialist Agent (`rsi-specialist`) & Pre-Commit Sprint Gate](#12-on-demand-specialist-agent-rsi-specialist--pre-commit-sprint-gate)
   - [13. Agent Handoff Contract v1 (AHC-1) Cross-Skill Bus](#13-agent-handoff-contract-v1-ahc-1-cross-skill-bus)
   - [14. Project Memory Journal (Durable Decisions & Telemetry History)](#14-project-memory-journal-durable-decisions--telemetry-history)
+  - [15. Skill RSI Interop Contract (Profiles, Sidecars & Journal Drafts)](#15-skill-rsi-interop-contract-profiles-sidecars--journal-drafts)
 - [Protocol Versioning Specification](#protocol-versioning-specification)
 - [Quick Start Guide](#quick-start-guide)
   - [Using as a GitHub Template](#using-as-a-github-template)
@@ -325,6 +326,13 @@ Durable project memory extends tasks and procedural rules with an append-only le
 - **Local Telemetry History:** `telemetry_hook.py` appends full local run records (tokens, cost, model, attempts, `telemetry_source`, scope drift, injected rules, failed steps) to gitignored `.agents/telemetry/telemetry_history.jsonl` (rotated; no raw prompts). `docs/memory/journal.jsonl` remains the versioned, shareable memory ledger readable by external dashboards.
 - **CLI:** `add --type <TYPE> --title ... --summary ...`, `decide --title ... --summary ... --rationale ...`, `append --file <draft.json|drafts.jsonl>`, `resolve <MEM-ID> --status <...> --note ... [--ref ...]`, `list [--open] [--type T] [--task-id T] [--json]`, `show <MEM-ID>`, `summary [--json]`, `render [--out PATH]`, `validate [paths...]`.
 
+### 15. Skill RSI Interop Contract (Profiles, Sidecars & Journal Drafts)
+Standalone skills and skill packs integrate with the protocol through an optional, file-based contract. The complete normative specification is [`docs/RSI_INTEROP.md`](docs/RSI_INTEROP.md):
+- **Profile (`resources/rsi-profile.json`):** `schema_version: "1.0"`, `skill`, `domain`, `task_prefix`, `record_prefix`, `handoff_target`, and boolean `capabilities` (`tasks_out`, `handoff_out`, `journal_out`). Capabilities may be `false`; read-only aggregators such as `cognitive-heartbeat` declare all `false`.
+- **Standalone outputs:** `--tasks-out <path>` writes a deterministic `TASK-<DOMAIN>-XX` Markdown backlog snippet; `--handoff-out <path>` writes an `rsi-handoff.json` sidecar with hashed artifacts, `learning_candidates`, `journal_events`, and an emit-ready AHC-1 `handoff` draft; `--journal-out <path>` writes JSONL memory journal drafts (`FINDING`/`TELEMETRY`, `actor`, `status: "OPEN"`).
+- **Host-only merge:** Skills never write `docs/TASKS.md`, `docs/handoffs/`, or `docs/memory/`. Hosts merge reviewed backlog snippets after `--rollover`, emit the sidecar's `handoff` via `handoff_bus.py emit --file <draft>`, and append journal drafts via `memory_journal.py append --file <drafts.jsonl>` then `render`.
+- **Gates and safety:** Gates are `ALLOW`, `WARN`, `BLOCK`, `ESCALATE`; `BLOCK`/`ESCALATE` are never silently downgraded without a verified re-run or human resolution. Artifacts are workspace-confined with `sha256`, secrets are redacted/rejected, and scripts are stdlib-only pure ASCII.
+
 ---
 
 ## Protocol Versioning Specification
@@ -495,6 +503,7 @@ Agentic-RSI-Protocol/
 |-- docs/
 |   |-- AGENT_OPERATIONS.md          # How Lead & rsi-specialist agents behave and collaborate
 |   |-- ARCHITECTURE.md              # In-depth architectural guide & diagrams
+|   |-- RSI_INTEROP.md               # Skill RSI interop contract (profiles, sidecars, journal drafts)
 |   |-- TASKS.md                     # Single Source of Truth task registry (< 250L)
 |   |-- handoffs/                    # Immutable AHC-1 handoff manifests (HO-YYYYMMDD-NNNN.json)
 |   |-- memory/                      # Versioned memory ledger (journal.jsonl + generated MEMORY.md)
