@@ -109,3 +109,7 @@ docs/files/*
 .agents/telemetry/cognitive_state.json
 .agents/telemetry/sync_targets.json
 .agents/telemetry/telemetry_history.jsonl
+
+# RSI Protocol Ephemeral Telemetry & Logs
+backups/skills/
+*.pyc
