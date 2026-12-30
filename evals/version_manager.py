@@ -45,10 +45,10 @@ CORE_ENGINE_FILES = [
 ]
 
 ALLOWED_SYNC_EVAL_FILES = {
-    "handoff_bus.py", "memory_engine.py", "memory_journal.py", "reset_rsi.py",
+    "cognitive_heartbeat.py", "handoff_bus.py", "memory_engine.py", "memory_journal.py", "reset_rsi.py",
     "rsi_orchestrator.py", "run_fullstack_eval.py", "security_audit.py",
     "stack_inspector.py", "telemetry_hook.py", "version_manager.py",
-    "tests/test_evals.py"
+    "tests/test_evals.py", "tests/test_memory_autocap.py"
 }
 
 FORBIDDEN_SYSTEM_DIR_NAMES = {

@@ -96,6 +96,14 @@
     - [x] Add a top-of-README callout linking `docs/RSI_INTEROP.md` and README section 15 (Skill RSI Interop Contract); verify the section, TOC entry, layout entry and remote raw README all contain it.
     - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`; push to `origin/main`.
 
+- [x] **`TASK-RSI-CAP-01` - Promote RSI Capability Expansion (Lifecycle Status, Evidence Consolidation, Heartbeat Convergence, Gate Ingest, CI Reports)**
+  - **Priority:** HIGH
+  - **Target files:** `evals/memory_engine.py`, `evals/cognitive_heartbeat.py`, `evals/rsi_orchestrator.py`, `evals/run_fullstack_eval.py`, `evals/security_audit.py`, `evals/version_manager.py`, `evals/tests/test_evals.py`, `evals/tests/test_memory_autocap.py`, `.agents/rules/modules/rsi_autocap.md`, `.agents/rules/modules/pattern_recognition.md`, `docs/TASKS.md`, `docs/memory/journal.jsonl`, `docs/memory/MEMORY.md`
+  - **Acceptance criteria:**
+    - [x] Promote validated lab capabilities: `--status [--format]`, evidence-weighted consolidation, review-only `cognitive_heartbeat.py` convergence, `--ingest-gates`, and JSON/SARIF outputs for status/heartbeat/sprint-gate.
+    - [x] Restore `closed_sprint_tasks[-1:]` guardrail fallback with regression test and align memory journal evidence hashes.
+    - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`; push to `origin/main`.
+
 ---
 
 ## Completed Tasks History

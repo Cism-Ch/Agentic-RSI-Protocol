@@ -289,9 +289,9 @@ def audit_operational_patterns() -> list[dict]:
     return violations
 
 ALLOWED_EVAL_SCRIPTS = {
-    "handoff_bus.py", "memory_engine.py", "memory_journal.py", "reset_rsi.py", "rsi_orchestrator.py",
-    "run_fullstack_eval.py", "security_audit.py", "stack_inspector.py",
-    "telemetry_hook.py", "version_manager.py", "test_evals.py"
+    "cognitive_heartbeat.py", "handoff_bus.py", "memory_engine.py", "memory_journal.py", "reset_rsi.py",
+    "rsi_orchestrator.py", "run_fullstack_eval.py", "security_audit.py", "stack_inspector.py",
+    "telemetry_hook.py", "version_manager.py", "test_evals.py", "test_memory_autocap.py"
 }
 
 SUPPLY_CHAIN_ATTACK_PATTERNS = [

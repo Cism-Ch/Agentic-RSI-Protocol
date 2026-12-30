@@ -113,6 +113,15 @@ class TestOrchestratorParsers(unittest.TestCase):
         "  - **Target files:** `src/done.ts`\n"
     )
 
+    MULTI_CLOSED_TASKS = (
+        "# [SSOT] TASKS.md\n\n"
+        "## Active Sprint 01: Core\n\n"
+        "- [x] **`TASK-DONE-01` - First Closed Task**\n"
+        "  - **Target files:** `src/first.ts`\n\n"
+        "- [x] **`TASK-DONE-02` - Latest Closed Task**\n"
+        "  - **Target files:** `src/latest.ts`\n"
+    )
+
     def test_parse_active_and_blocked_without_target_bleeding(self):
         with tempfile.TemporaryDirectory() as tmp:
             tasks_file = Path(tmp) / "TASKS.md"
@@ -137,6 +146,17 @@ class TestOrchestratorParsers(unittest.TestCase):
                 just_closed = rsi_orchestrator.parse_active_tasks(include_just_closed=True)
                 self.assertEqual(len(just_closed), 1)
                 self.assertEqual(just_closed[0]["id"], "TASK-DONE-01")
+                self.assertEqual(just_closed[0]["status"], "closed")
+
+    def test_parse_active_tasks_returns_latest_closed_task(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tasks_file = Path(tmp) / "TASKS.md"
+            tasks_file.write_text(self.MULTI_CLOSED_TASKS, encoding="utf-8")
+            with patch.object(rsi_orchestrator, "TASKS_PATH", tasks_file):
+                just_closed = rsi_orchestrator.parse_active_tasks(include_just_closed=True)
+                self.assertEqual(len(just_closed), 1)
+                self.assertEqual(just_closed[0]["id"], "TASK-DONE-02")
+                self.assertEqual(just_closed[0]["targets"], ["src/latest.ts"])
                 self.assertEqual(just_closed[0]["status"], "closed")
 
     def test_sprint_gate_detects_oversized_assets_and_n_plus_one(self):
