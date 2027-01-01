@@ -47,8 +47,10 @@ Every participating skill ships a JSON profile at `resources/rsi-profile.json` i
 | `capabilities.tasks_out` | boolean | Whether the skill supports `--tasks-out`. |
 | `capabilities.handoff_out` | boolean | Whether the skill supports `--handoff-out`. |
 | `capabilities.journal_out` | boolean | Whether the skill supports `--journal-out`. |
+| `contract` | optional workspace-relative path | Agent contract JSON bundled with the skill (for example `resources/agent-contract.json`). |
+| `contract_version` | optional string | Version of the referenced agent contract (`schema_version` in the contract file). |
 
-Pack validators enforce the required core keys (`schema_version`, `skill`, `domain`, `task_prefix`, `record_prefix`, `capabilities` with all three booleans) and profile parity between `skills/<name>/` and `.agents/skills/<name>/`. All reference skills also provide `handoff_target`; the default is `lead`. Unsupported outputs must be omitted or rejected by the skill CLI (for example `--handoff-out` is only valid with `--record` for `cognitive-persona-arbiter`).
+Pack validators enforce the required core keys (`schema_version`, `skill`, `domain`, `task_prefix`, `record_prefix`, `capabilities` with all three booleans) and profile parity between `skills/<name>/` and `.agents/skills/<name>/`. All reference skills also provide `handoff_target`; the default is `lead`. When a profile declares an optional `contract`, validators also check that the contract stays inside the skill directory, is valid JSON with matching `skill` and a non-empty `schema_version`, and is synced to the mirror. Unsupported outputs must be omitted or rejected by the skill CLI (for example `--handoff-out` is only valid with `--record` for `cognitive-persona-arbiter`).
 
 ---
 
@@ -132,7 +134,7 @@ Writes a JSON document (`rsi-handoff.json` convention) containing an emit-ready 
 
 Required sidecar keys: `schema_version`, `skill`, `mode`, `target`, `generated_at`, `outcome`, `gate`, `artifacts`, `task_ids`, `handoff`, `learning_candidates`, `journal_events`. Skills may add domain-specific keys (for example `verdict` and `proof_level` for `response-integrity-auditor`).
 
-`handoff` is an AHC-1 manifest draft with `type: "gate"`, `from` (`kind: "skill"`, skill id), `to` (from `handoff_target`), `gate`, `domain`, `outcome` (max 80 chars), `summary` (max 500 chars), `findings[]` (`ref`, `severity` in `critical|high|medium|low`, optional `status`, `evidence`, `notes`), `actions[]` (`id`, `description`, optional `priority`/`owner`/`due`), `artifacts[]` (workspace-confined `path`, `kind`, `sha256`), and string `limitations[]`. `emit` fills `schema_version`, `id`, `thread_id`, `reply_to`, `created_at`, and missing arrays before validation.
+`handoff` is an AHC-1 manifest draft with `type: "gate"`, `from` (`kind: "skill"`, skill id), `to` (from `handoff_target`), `gate`, `domain`, `outcome` (max 80 chars), `summary` (max 500 chars), `findings[]` (`ref`, `severity` in `critical|high|medium|low`, optional `status`, `evidence`, `notes`), `actions[]` (`id`, `description`, optional `priority`/`owner`/`due`), `artifacts[]` (workspace-confined `path`, `kind`, `sha256`), and string `limitations[]`. `emit` fills `schema_version`, `id`, `thread_id`, `reply_to`, `created_at`, and missing arrays before validation. Skills may add structured finding refs (for example `arbiter:bias:<id>` and `arbiter:reach:<factor>` from `cognitive-persona-arbiter`).
 
 ### 3.3 Memory journal drafts (`--journal-out <path>`)
 
@@ -148,7 +150,7 @@ AHC-1 uses four gates: `ALLOW`, `WARN`, `BLOCK`, `ESCALATE`. Skills map their do
 | :--- | :--- | :--- | :--- | :--- |
 | `ship-integrity-gate` | clean gate | warnings only | FAIL checks not requiring escalation | Secret Shield FAIL, CRITICAL CVE, or `destructive-sql` migration |
 | `response-integrity-auditor` | `PASS` | `PASS WITH RESERVATIONS` | `BLOCKED` with `P0` | `BLOCKED` with `P2` |
-| `cognitive-persona-arbiter` | override only | bottleneck detected | sycophancy blocked | unverified premise (`sycophancy_risk` without override) |
+| `cognitive-persona-arbiter` | override only | bottleneck, bias flag, or reach gap detected | sycophancy blocked | unverified premise (`sycophancy_risk` without override) |
 | `cognitive-heartbeat` | read-only aggregator | - | - | reports `ESCALATED` threads without emitting drafts |
 
 `BLOCK` and `ESCALATE` gates are never silently downgraded. Resolution requires either a verified re-run producing a newer manifest or an explicit human decision/reply recorded through the handoff bus.
@@ -197,7 +199,7 @@ python evals/memory_journal.py render
 | :--- | :--- | :--- | :--- |
 | `ship-integrity-gate` | `domain: ship_integrity`, `TASK-SHIP` / `SHIP`, `handoff_target: lead`, all capabilities `true` | `ship_integrity_gate.py --tasks-out/--handoff-out/--journal-out`; `scripts/gate_rsi.py` builder | backlog, sidecar, journal JSONL |
 | `response-integrity-auditor` | `domain: response_integrity`, `TASK-RESP` / `RESP`, `handoff_target: lead`, all `true` | `scripts/response_sidecar.py --findings ... --tasks-out/--handoff-out/--journal-out/--artifact` | backlog, sidecar, journal JSONL |
-| `cognitive-persona-arbiter` | `domain: cognitive_arbitration`, `TASK-ARB` / `ARB`, `handoff_target: lead`, `tasks_out: false`, `handoff_out/journal_out: true` | `arbiter_audit.py --record ... --handoff-out/--journal-out` | sidecar, journal JSONL (no tasks) |
+| `cognitive-persona-arbiter` | `domain: cognitive_arbitration`, `TASK-ARB` / `ARB`, `handoff_target: lead`, `tasks_out: false`, `handoff_out/journal_out: true`, optional agent contract (`resources/agent-contract.json`) | `arbiter_audit.py --contract/--validate-contract`; `--record [--biases ...] [--reach-gaps ...] --handoff-out/--journal-out` | sidecar, journal JSONL (no tasks) |
 | `cognitive-heartbeat` | `domain: cognitive_heartbeat`, `TASK-HB` / `HB`, `handoff_target: lead`, all `false` | read-only host inspection (`handoff_bus.py list`, `memory_journal.py summary/list`) | none (aggregator) |
 
 ---

@@ -104,6 +104,14 @@
     - [x] Restore `closed_sprint_tasks[-1:]` guardrail fallback with regression test and align memory journal evidence hashes.
     - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`; push to `origin/main`.
 
+- [x] **`TASK-INTEROP-03` - Document Agent Contract Extension and Arbiter Findings in RSI Interop Guide**
+  - **Priority:** MEDIUM
+  - **Target files:** `docs/RSI_INTEROP.md`, `docs/TASKS.md`
+  - **Acceptance criteria:**
+    - [x] Document optional `contract` / `contract_version` profile fields and validator checks, structured bias/reach finding refs, updated arbiter gate mapping, and contract CLI flags.
+    - [x] Pass `python evals/run_fullstack_eval.py` (`100/100 PASS`), `evals/security_audit.py`, `--guardrail`, and `--sprint-gate`; push to `origin/main`.
+
+
 ---
 
 ## Completed Tasks History
